@@ -17,6 +17,7 @@ import {
   resolvePodcastProxyBlobUrl
 } from './stream.js';
 import { savePlayerState, savePlayerStateThrottled, restorePlayerState } from './persistence.js';
+import { recordPlay } from './history.js';
 import { setupMediaSessionMetadata, updateMediaSessionState, updateMediaSessionPositionState, setupMediaSessionHandlers } from './media-session.js';
 import { startProgressReporting, stopProgressReporting } from './progress.js';
 import {
@@ -120,6 +121,7 @@ function executeAudioPlay(track, startPositionSec = 0) {
       state.isPlaying = true;
       if (track && (track.Id || track.id) && !track.isPodcastEpisode && !track.enclosureUrl) {
         reportPlaybackStart(track.Id || track.id, Math.floor(startPositionSec * 10000000));
+        recordPlay(track);
       }
       savePlayerState();
       updateMediaSessionState();

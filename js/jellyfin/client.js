@@ -11,6 +11,7 @@ import {
 } from '@francofantomius/jellyfin';
 import { getSession, clearSession, saveSession, onSessionChange } from './session.js';
 import { getPlaceholder } from '../ui/placeholders.js';
+import { clearPlaybackHistory } from '../player/history.js';
 
 export const APP_VERSION = '1.0.3';
 export { cleanUrl, JellyfinApiError, JellyfinAuthError, JellyfinError };
@@ -121,6 +122,7 @@ export async function authenticateServer(serverUrl, username, password) {
   } catch (e) {
     // Ignore storage issues
   }
+  clearPlaybackHistory().catch(() => {});
 
   saveSession({
     serverUrl: cleanServer,
@@ -299,6 +301,42 @@ export async function getSongsCached(options = {}, onRevalidate = null, force = 
 
 export async function getFavoriteSongsCached(options = {}, onRevalidate = null) {
   return fetchWithCache(`favorite_songs_${JSON.stringify(options)}`, () => getFavoriteSongs(options), onRevalidate);
+}
+
+// The SDK's getSongs() requests a fixed field list that includes Genres but
+// not Tags. Jellyfin audio items carry both, and tag-aware recommendations
+// need them, so we issue the same /Users/{id}/Items query directly with an
+// extended Fields list (supported by Jellyfin 10.x and 12).
+const SONGS_TAG_FIELDS = 'PrimaryImageAspectRatio,PrimaryImageTag,ImageTags,AlbumPrimaryImageTag,AlbumId,AudioInfo,MediaSources,HasLyrics,Overview,Genres,Tags,ProductionYear,RunTimeTicks,IndexNumber,ParentIndexNumber,UserData';
+
+export async function getSongsWithTags(options = {}) {
+  const session = getSession();
+  const userId = session.userId;
+  if (!userId) {
+    throw new JellyfinAuthError('No authenticated user available to fetch songs');
+  }
+
+  const params = {
+    UserId: userId,
+    IncludeItemTypes: 'Audio',
+    Recursive: true,
+    Limit: options.limit || 100,
+    StartIndex: options.startIndex || 0,
+    SortBy: options.sortBy || 'DatePlayed,PlayCount,SortName',
+    SortOrder: options.sortOrder || 'Descending',
+    Fields: SONGS_TAG_FIELDS
+  };
+  if (options.albumId) params.ParentId = options.albumId;
+  if (options.artistId) params.ArtistIds = options.artistId;
+  if (options.isFavorite) params.Filters = 'IsFavorite';
+
+  return await client.http.request(`/Users/${userId}/Items`, { params });
+}
+
+export async function getSongsWithTagsCached(options = {}, onRevalidate = null, force = false) {
+  const key = `songs_tags_${JSON.stringify(options)}`;
+  if (force) await deleteCachedApiData(key);
+  return fetchWithCache(key, () => getSongsWithTags(options), onRevalidate);
 }
 
 export async function getPlaylistsCached(onRevalidate = null) {
