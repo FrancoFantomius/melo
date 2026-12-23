@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **Playback History**: local playback history store (`js/player/history.js`) recording every successful track start in IndexedDB (up to 500 entries, debounced persistence) with metadata, play counts and timestamps — powering recommendations even for offline/locally played tracks.
+- **History Page**: new `history.html` view with day-grouped rows ("Today" / "Yesterday" / locale-aware dates), play-count badges, capped cover-art enrichment from the Jellyfin item cache, and a clear-history confirmation dialog (`md-dialog`); reachable from the account menu overview slot.
+- **History-Based Recommendations**: "because you listened to X" recommender on Home — recent history tracks act as seeds, candidates scored by artist match plus Jaccard overlap of genres/tags, with recency-weighted seeds, repeat-play bonus, recently-played exclusion (7 days), play-age penalties, per-artist diversity cap, and classic-scorer top-up so the section never ends up sparse.
+- **Tag-Aware Song Pool**: `getSongsWithTagsCached` fetches Home song candidates with Genres/Tags for similarity matching, with graceful fallback to the plain query.
+
+### Fixed
+- **Self-Recommendation Gap**: seed tracks are now excluded from history-based candidates and the filler pool, so a track can never recommend itself once it ages past the recent-play exclusion window.
+- **Play-Age Penalty Discontinuity**: replaced the step-function penalty (×0.4 inside 30 days, ×0.9 outside) with a smoothstep ramp between `recentPlayPenalty` and `oldPlayPenalty`, removing the ranking cliff at the window edge.
+- **Client Version Drift**: `APP_VERSION` in the Jellyfin client was stale at `1.0.3`; now synced with the release version.
+
+### Changed
+- **Translations**: added 8 History-related keys and synchronized them across all 8 supported languages (`de`, `en`, `es`, `fr`, `it`, `ja`, `pt`, `zh`).
+- Version bumped to `1.2.0`.
+- Service worker cache upgraded to `melo-v1.2.0`.
+
 ## [1.1.0] - 2026-11-07
 
 ### Added

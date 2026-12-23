@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Melo",
   "short_name": "Melo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Melo - A Music Player powered by Jellyfin",
   "start_url": "./index.html",
   "scope": "./",

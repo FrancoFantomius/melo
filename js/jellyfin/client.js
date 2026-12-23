@@ -13,7 +13,7 @@ import { getSession, clearSession, saveSession, onSessionChange } from './sessio
 import { getPlaceholder } from '../ui/placeholders.js';
 import { clearPlaybackHistory } from '../player/history.js';
 
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.2.0';
 export { cleanUrl, JellyfinApiError, JellyfinAuthError, JellyfinError };
 
 export function buildApiError(message, status) {
