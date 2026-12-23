@@ -145,7 +145,10 @@ export function buildHomeRecommendations({ albumsRes, artistsRes, playlistsRes, 
 // playback history act as seeds, and candidate songs are scored by how
 // similar they are to those seeds — same artist/album-artist and overlapping
 // genres/tags (Jellyfin exposes both on audio items). Songs played very
-// recently are excluded so recommendations stay fresh.
+// recently are excluded so recommendations stay fresh, and seed tracks
+// themselves are never recommended (a track's similarity to itself is
+// maximal, which would otherwise let a seed dominate its own list even
+// once it falls outside the recent-play exclusion window).
 // ---------------------------------------------------------------------------
 
 export const HISTORY_RECOMMENDATIONS = {
@@ -153,9 +156,9 @@ export const HISTORY_RECOMMENDATIONS = {
   recencyHalfLifeDays: 10,      // seed weight decays with this half-life
   repeatPlayBonusCap: 0.5,      // max extra weight for frequently repeated plays
   excludeRecentlyPlayedDays: 7, // candidates played within this window are skipped
-  penaltyWindowDays: 30,        // candidates played within this window get a strong penalty
-  oldPlayPenalty: 0.9,          // mild penalty for plays older than the window
-  recentPlayPenalty: 0.4,       // strong penalty for plays inside the window
+  penaltyWindowDays: 30,        // age at which the play-age penalty reaches its mild level
+  oldPlayPenalty: 0.9,          // mild penalty for plays older than the ramp window
+  recentPlayPenalty: 0.4,       // strong penalty right after the exclusion window
   artistWeight: 1.0,
   tagWeight: 1.3,
   maxPerArtist: 2
@@ -237,6 +240,25 @@ function getSeedWeight(entry, now) {
   return recency * repeatBonus;
 }
 
+// Play-age penalty for candidates that were played before but are old enough
+// to be considered again. Instead of jumping between two fixed values at the
+// window edge (which made a track played 31 days ago outrank one played 29
+// days ago), the penalty ramps smoothly from `recentPlayPenalty` just past
+// the exclusion window to `oldPlayPenalty` at `penaltyWindowDays`, using a
+// smoothstep curve so both ends are C¹-continuous. Beyond the ramp window it
+// stays flat at `oldPlayPenalty`.
+export function getPlayAgePenalty(lastPlayedAt, now = Date.now()) {
+  const { excludeRecentlyPlayedDays, penaltyWindowDays, recentPlayPenalty, oldPlayPenalty } = HISTORY_RECOMMENDATIONS;
+  const ageDays = Math.max(0, (now - Number(lastPlayedAt || now)) / 86400000);
+
+  if (ageDays <= excludeRecentlyPlayedDays) return recentPlayPenalty;
+  if (ageDays >= penaltyWindowDays) return oldPlayPenalty;
+
+  const t = (ageDays - excludeRecentlyPlayedDays) / (penaltyWindowDays - excludeRecentlyPlayedDays);
+  const smooth = t * t * (3 - 2 * t); // smoothstep: 3t² - 2t³
+  return recentPlayPenalty + (oldPlayPenalty - recentPlayPenalty) * smooth;
+}
+
 // Builds the "Recommended Songs" list from the local playback history.
 // `history` comes from player/history.js, `candidates` is the fetched song
 // pool (with Genres/Tags). Returns up to `limit` tracks; if no seeds are
@@ -246,7 +268,7 @@ function getSeedWeight(entry, now) {
 export function buildHistoryRecommendations({ history = [], candidates = [], limit = HOME_LIMITS.tracks, now = Date.now() } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0) return [];
 
-  const { seedLimit, excludeRecentlyPlayedDays, penaltyWindowDays, oldPlayPenalty, recentPlayPenalty, maxPerArtist } = HISTORY_RECOMMENDATIONS;
+  const { seedLimit, excludeRecentlyPlayedDays, maxPerArtist } = HISTORY_RECOMMENDATIONS;
 
   // Seeds: unique tracks from the history, most recent first.
   const seeds = [];
@@ -275,7 +297,6 @@ export function buildHistoryRecommendations({ history = [], candidates = [], lim
   }
 
   const excludeBefore = now - excludeRecentlyPlayedDays * 86400000;
-  const penaltyBefore = now - penaltyWindowDays * 86400000;
 
   // Tracks played inside the exclusion window never appear in history-based
   // recommendations, neither through similarity nor through the filler.
@@ -288,6 +309,10 @@ export function buildHistoryRecommendations({ history = [], candidates = [], lim
   for (const candidate of candidates) {
     const candidateId = String(candidate?.Id || candidate?.id || '');
     if (!candidateId) continue;
+
+    // Skip seed tracks: they are the query side of the similarity match, so
+    // recommending one would mean suggesting a song the user just heard.
+    if (seenSeedIds.has(candidateId)) continue;
 
     const lastPlayedAt = lastPlayedById.get(candidateId);
     if (recentlyPlayedIds.has(candidateId)) continue;
@@ -302,7 +327,7 @@ export function buildHistoryRecommendations({ history = [], candidates = [], lim
     if (score <= 0) continue;
 
     if (lastPlayedAt !== undefined) {
-      score *= lastPlayedAt < penaltyBefore ? oldPlayPenalty : recentPlayPenalty;
+      score *= getPlayAgePenalty(lastPlayedAt, now);
     }
 
     scored.push({ candidate, score });
@@ -328,7 +353,7 @@ export function buildHistoryRecommendations({ history = [], candidates = [], lim
   const selectedIds = new Set(selected.map(track => String(track.Id || track.id)));
   const fillerPool = candidates.filter(candidate => {
     const id = String(candidate?.Id || candidate?.id || '');
-    return !selectedIds.has(id) && !recentlyPlayedIds.has(id);
+    return !selectedIds.has(id) && !recentlyPlayedIds.has(id) && !seenSeedIds.has(id);
   });
   const filler = getRecommendedTracks(fillerPool, limit - selected.length);
 
