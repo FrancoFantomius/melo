@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   './playlists.html',
   './podcasts.html',
   './downloads.html',
+  './history.html',
   './search.html',
   './terms.html',
   './privacy.html',

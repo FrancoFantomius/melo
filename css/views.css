@@ -380,6 +380,43 @@
   grid-template-columns: 36px 48px 2fr 1.5fr auto 44px;
 }
 
+/* History page */
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.history-day-header {
+  padding: 14px 16px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.2px;
+}
+
+.track-row.history-row {
+  grid-template-columns: 36px 48px 2fr 1.5fr auto 70px;
+}
+
+.history-playcount-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 36px;
+}
+
+.history-playcount {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.history-time {
+  text-align: right;
+}
+
 .btn-track-like,
 .btn-track-download,
 .btn-track-add-queue,

@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "Administratorrechte erforderlich, um Wiedergabelisten zu teilen",
   "Administrator privileges required to upload cover images": "Administratorrechte erforderlich, um Coverbilder hochzuladen",
   "New Playlist": "Neue Wiedergabeliste",
-  "Upload Cover Image": "Coverbild hochladen"
+  "Upload Cover Image": "Coverbild hochladen",
+  "History": "Verlauf",
+  "Clear history": "Verlauf löschen",
+  "Clear playback history?": "Wiedergabeverlauf löschen?",
+  "This will remove all songs from your playback history. This action cannot be undone.": "Dies entfernt alle Titel aus deinem Wiedergabeverlauf. Dieser Vorgang kann nicht rückgängig gemacht werden.",
+  "Today": "Heute",
+  "Yesterday": "Gestern",
+  "No playback history yet.": "Noch kein Wiedergabeverlauf.",
+  "Songs you play will appear here with the dates you listened to them.": "Titel, die du abspielst, werden hier mit den Daten angezeigt, an denen du sie gehört hast."
 }

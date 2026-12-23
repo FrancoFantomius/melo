@@ -6,6 +6,7 @@ import { renderPlaylistsView, renderPlaylistDetailView, openPlaylist } from './v
 import { renderPodcastsView, renderPodcastDetailView, openPodcastShow } from './views/podcasts.js';
 import { renderSearchView } from './views/search.js';
 import { renderDownloadsView } from './views/downloads.js';
+import { renderHistoryView } from './views/history.js';
 import { DISCOVER_DAILY_PLAYLIST } from '../recommendations.js';
 import { applyTranslations } from '../i18n.js';
 
@@ -19,6 +20,7 @@ export function getPageFromPath() {
   if (path.endsWith('playlists.html')) return 'playlists';
   if (path.endsWith('podcasts.html')) return 'podcasts';
   if (path.endsWith('downloads.html')) return 'downloads';
+  if (path.endsWith('history.html')) return 'history';
   if (path.endsWith('login.html')) return 'login';
 
   const currentScript = document.querySelector('script[data-page]');
@@ -202,6 +204,9 @@ export function switchView(viewName, viewData = null) {
       break;
     case 'downloads':
       renderDownloadsView(contentArea);
+      break;
+    case 'history':
+      renderHistoryView(contentArea);
       break;
     case 'podcast-detail':
       renderPodcastDetailView(contentArea, viewData);

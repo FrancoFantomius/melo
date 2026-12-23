@@ -1,3 +1,6 @@
+import '@francofantomius/material-components/ripple';
+import '@francofantomius/material-components/focus-ring';
+
 import { getSession, clearSession } from '../jellyfin/session.js';
 import { getUserImageUrl, searchJellyfinCached, getArtworkUrl, getFavoriteSongsCached, getSongsCached } from '../jellyfin/client.js';
 import { setQueue } from '../player/queue.js';

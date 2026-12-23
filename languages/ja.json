@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "プレイリストを共有するには管理者権限が必要です",
   "Administrator privileges required to upload cover images": "カバー画像をアップロードするには管理者権限が必要です",
   "New Playlist": "新しいプレイリスト",
-  "Upload Cover Image": "カバー画像をアップロード"
+  "Upload Cover Image": "カバー画像をアップロード",
+  "History": "履歴",
+  "Clear history": "履歴を消去",
+  "Clear playback history?": "再生履歴を消去しますか？",
+  "This will remove all songs from your playback history. This action cannot be undone.": "すべての曲が再生履歴から削除されます。この操作は元に戻せません。",
+  "Today": "今日",
+  "Yesterday": "昨日",
+  "No playback history yet.": "再生履歴はまだありません。",
+  "Songs you play will appear here with the dates you listened to them.": "再生した曲は、聴いた日付とともにここに表示されます。"
 }

@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "Privilèges d'administrateur requis pour partager des playlists",
   "Administrator privileges required to upload cover images": "Privilèges d'administrateur requis pour téléverser des pochettes",
   "New Playlist": "Nouvelle Playlist",
-  "Upload Cover Image": "Téléverser une pochette"
+  "Upload Cover Image": "Téléverser une pochette",
+  "History": "Historique",
+  "Clear history": "Effacer l'historique",
+  "Clear playback history?": "Effacer l'historique de lecture ?",
+  "This will remove all songs from your playback history. This action cannot be undone.": "Cela supprimera toutes les chansons de votre historique de lecture. Cette action est irréversible.",
+  "Today": "Aujourd'hui",
+  "Yesterday": "Hier",
+  "No playback history yet.": "Aucun historique de lecture pour le moment.",
+  "Songs you play will appear here with the dates you listened to them.": "Les chansons que vous lisez apparaîtront ici avec les dates auxquelles vous les avez écoutées."
 }
