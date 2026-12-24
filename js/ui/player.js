@@ -475,7 +475,9 @@ export function initPlayerUI() {
       if (!isPodcast && track.Id && !trackHasImageTags(track)) {
         resolveTrackArtworkUrl(track, 'Primary', 300).then((url) => {
           if (!url) return;
-          const current = audioState.track;
+          // currentPlayingTrack holds the most recent track from the state
+          // callback (the persistent audio state object has no track field).
+          const current = currentPlayingTrack;
           if (current && String(current.Id || current.id) === String(track.Id || track.id)) {
             each(pairs.cover, (el) => { el.src = url; });
           }
