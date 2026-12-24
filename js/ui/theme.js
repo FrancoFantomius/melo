@@ -104,9 +104,11 @@ export function updateThemeUI() {
     iconEl.textContent = iconName;
   }
 
-  const selectEl = document.getElementById('setting-theme');
-  if (selectEl) {
-    selectEl.value = savedTheme;
+  const themeSet = document.getElementById('setting-theme');
+  if (themeSet) {
+    themeSet.querySelectorAll('md-segmented-button').forEach((btn) => {
+      btn.selected = btn.value === savedTheme;
+    });
   }
 }
 

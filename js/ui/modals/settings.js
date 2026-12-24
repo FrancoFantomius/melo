@@ -1,6 +1,6 @@
 import { getSession, saveSession } from '../../jellyfin/session.js';
 import { applyTheme, getCurrentTheme } from '../theme.js';
-import { getCurrentLanguageMode, setLanguage } from '../../i18n.js';
+import { getCurrentLanguageMode, setLanguage, getSupportedLanguages, getTranslation } from '../../i18n.js';
 
 let currentOrderState = ['playlists', 'songs', 'artists', 'podcasts', 'albums'];
 
@@ -22,6 +22,48 @@ export function initSettingsModal() {
   settingsModal?.addEventListener('click', (e) => {
     if (e.target === settingsModal) closeSettingsModal();
   });
+
+  // Language picker modal
+  document.getElementById('btn-setting-language')?.addEventListener('click', openLanguageModal);
+  document.getElementById('btn-language-close')?.addEventListener('click', closeLanguageModal);
+  const languageModal = document.getElementById('language-modal');
+  languageModal?.addEventListener('click', (e) => {
+    if (e.target === languageModal) closeLanguageModal();
+  });
+
+  const langGroup = document.getElementById('setting-language');
+  langGroup?.addEventListener('change', (e) => {
+    const value = e.detail?.value || langGroup.value;
+    setLanguage(value);
+    updateLanguageButtonLabel();
+    closeLanguageModal();
+  });
+}
+
+function updateLanguageButtonLabel() {
+  const labelEl = document.getElementById('setting-language-label');
+  if (!labelEl) return;
+  const mode = getCurrentLanguageMode();
+  if (mode === 'auto') {
+    labelEl.textContent = getTranslation('Auto (Browser Default)');
+  } else {
+    labelEl.textContent = getSupportedLanguages()[mode] || mode;
+  }
+}
+
+export function openLanguageModal() {
+  const languageModal = document.getElementById('language-modal');
+  if (!languageModal) return;
+
+  const langGroup = document.getElementById('setting-language');
+  if (langGroup) langGroup.value = getCurrentLanguageMode();
+
+  languageModal.style.display = 'flex';
+}
+
+export function closeLanguageModal() {
+  const languageModal = document.getElementById('language-modal');
+  if (languageModal) languageModal.style.display = 'none';
 }
 
 function renderSectionOrderListUI(container, orderArray) {
@@ -65,25 +107,53 @@ function renderSectionOrderListUI(container, orderArray) {
   });
 }
 
+// On mobile, hide the icons of the theme segmented buttons (icon lives in shadow DOM, so we toggle the attribute)
+const MOBILE_QUERY = window.matchMedia('(max-width: 768px)');
+
+function applyThemeButtonIcons() {
+  const themeSet = document.getElementById('setting-theme');
+  if (!themeSet) return;
+  const hideIcons = MOBILE_QUERY.matches;
+  themeSet.querySelectorAll('md-segmented-button').forEach((btn) => {
+    if (hideIcons) {
+      btn.removeAttribute('icon');
+    } else if (!btn.hasAttribute('icon') && btn.dataset.themeIcon) {
+      btn.setAttribute('icon', btn.dataset.themeIcon);
+    }
+  });
+}
+
+MOBILE_QUERY.addEventListener('change', applyThemeButtonIcons);
+
 export function openSettingsModal() {
   const session = getSession();
   const settingsModal = document.getElementById('settings-modal');
   if (!settingsModal) return;
 
-  const langSelect = document.getElementById('setting-language');
-  const wifiSelect = document.getElementById('setting-quality-wifi');
-  const mobileSelect = document.getElementById('setting-quality-mobile');
-  const forceCheck = document.getElementById('setting-force-transcode');
-  const searchPodcastsCheck = document.getElementById('setting-search-podcasts');
-  const themeSelect = document.getElementById('setting-theme');
+  const langGroup = document.getElementById('setting-language');
+  const wifiGroup = document.getElementById('setting-quality-wifi');
+  const mobileGroup = document.getElementById('setting-quality-mobile');
+  const forceSwitch = document.getElementById('setting-force-transcode');
+  const searchPodcastsSwitch = document.getElementById('setting-search-podcasts');
+  const themeSet = document.getElementById('setting-theme');
   const orderListContainer = document.getElementById('home-section-order-list');
 
-  if (langSelect) langSelect.value = getCurrentLanguageMode();
-  if (wifiSelect) wifiSelect.value = session.qualityWifi || 'Direct';
-  if (mobileSelect) mobileSelect.value = session.qualityMobile || '128000';
-  if (forceCheck) forceCheck.checked = !!session.forceTranscode;
-  if (searchPodcastsCheck) searchPodcastsCheck.checked = session.searchPodcasts !== false;
-  if (themeSelect) themeSelect.value = getCurrentTheme();
+  if (langGroup) langGroup.value = getCurrentLanguageMode();
+  updateLanguageButtonLabel();
+  if (wifiGroup) wifiGroup.value = session.qualityWifi || 'Direct';
+  if (mobileGroup) mobileGroup.value = session.qualityMobile || '128000';
+  if (forceSwitch) forceSwitch.selected = !!session.forceTranscode;
+  if (searchPodcastsSwitch) searchPodcastsSwitch.selected = session.searchPodcasts !== false;
+  if (themeSet) {
+    const currentTheme = getCurrentTheme();
+    themeSet.querySelectorAll('md-segmented-button').forEach((btn) => {
+      btn.selected = btn.value === currentTheme;
+      if (!btn.dataset.themeIcon && btn.hasAttribute('icon')) {
+        btn.dataset.themeIcon = btn.getAttribute('icon');
+      }
+    });
+  }
+  applyThemeButtonIcons();
 
   const savedOrder = session.homeSectionOrder || ['playlists', 'songs', 'artists', 'podcasts', 'albums'];
   renderSectionOrderListUI(orderListContainer, savedOrder);
@@ -93,27 +163,23 @@ export function openSettingsModal() {
 }
 
 export function saveSettingsFromModal() {
-  const langSelect = document.getElementById('setting-language');
-  const wifiSelect = document.getElementById('setting-quality-wifi');
-  const mobileSelect = document.getElementById('setting-quality-mobile');
-  const forceCheck = document.getElementById('setting-force-transcode');
-  const searchPodcastsCheck = document.getElementById('setting-search-podcasts');
-  const themeSelect = document.getElementById('setting-theme');
-
-  if (langSelect && langSelect.value !== getCurrentLanguageMode()) {
-    setLanguage(langSelect.value);
-  }
+  const wifiGroup = document.getElementById('setting-quality-wifi');
+  const mobileGroup = document.getElementById('setting-quality-mobile');
+  const forceSwitch = document.getElementById('setting-force-transcode');
+  const searchPodcastsSwitch = document.getElementById('setting-search-podcasts');
+  const themeSet = document.getElementById('setting-theme');
 
   saveSession({
-    qualityWifi: wifiSelect ? wifiSelect.value : 'Direct',
-    qualityMobile: mobileSelect ? mobileSelect.value : '128000',
-    forceTranscode: forceCheck ? forceCheck.checked : false,
-    searchPodcasts: searchPodcastsCheck ? searchPodcastsCheck.checked : true,
+    qualityWifi: wifiGroup ? wifiGroup.value : 'Direct',
+    qualityMobile: mobileGroup ? mobileGroup.value : '128000',
+    forceTranscode: forceSwitch ? forceSwitch.selected : false,
+    searchPodcasts: searchPodcastsSwitch ? searchPodcastsSwitch.selected : true,
     homeSectionOrder: currentOrderState
   });
 
-  if (themeSelect) {
-    applyTheme(themeSelect.value);
+  const selectedThemeButton = themeSet?.querySelector('md-segmented-button[selected]');
+  if (selectedThemeButton) {
+    applyTheme(selectedThemeButton.value);
   }
 
   closeSettingsModal();

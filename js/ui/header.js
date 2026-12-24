@@ -364,8 +364,13 @@ export function initHeader() {
 
   // 5. Account menu actions
   accountMenu?.addEventListener('open', () => {
+    document.body.classList.add('account-menu-open');
     accountMenu.shadowRoot?.querySelector('.manage-btn md-icon')?.setAttribute('name', 'settings');
     injectAccountHistoryAction(); // safety net in case the shadow DOM was re-rendered
+  });
+
+  accountMenu?.addEventListener('close', () => {
+    document.body.classList.remove('account-menu-open');
   });
 
   accountMenu?.addEventListener('manage-click', (e) => {

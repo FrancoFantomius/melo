@@ -15,6 +15,9 @@ import '@francofantomius/material-components/badge';
 import '@francofantomius/material-components/chip';
 import '@francofantomius/material-components/text-field';
 import '@francofantomius/material-components/switch';
+import '@francofantomius/material-components/radio';
+import '@francofantomius/material-components/segmented-button';
+import '@francofantomius/material-components/segmented-button-set';
 import './ui/icons.js';
 
 import { initPWA } from './pwa.js';

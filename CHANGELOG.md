@@ -1,20 +1,26 @@
 # Changelog
 
-## [1.2.0] - 2026-12-23
+## [1.2.0] - 2026-12-24
 
 ### Added
 - **Playback History**: local playback history store (`js/player/history.js`) recording every successful track start in IndexedDB (up to 500 entries, debounced persistence) with metadata, play counts and timestamps — powering recommendations even for offline/locally played tracks.
 - **History Page**: new `history.html` view with day-grouped rows ("Today" / "Yesterday" / locale-aware dates), play-count badges, capped cover-art enrichment from the Jellyfin item cache, and a clear-history confirmation dialog (`md-dialog`); reachable from the account menu overview slot.
 - **History-Based Recommendations**: "because you listened to X" recommender on Home — recent history tracks act as seeds, candidates scored by artist match plus Jaccard overlap of genres/tags, with recency-weighted seeds, repeat-play bonus, recently-played exclusion (7 days), play-age penalties, per-artist diversity cap, and classic-scorer top-up so the section never ends up sparse.
 - **Tag-Aware Song Pool**: `getSongsWithTagsCached` fetches Home song candidates with Genres/Tags for similarity matching, with graceful fallback to the plain query.
+- **Settings Modal Redesign (M3)**: migrated settings controls to Material components — theme selection as `md-segmented-button-set` (icons hidden on mobile), WiFi/mobile streaming quality as `md-radio-group`, force-transcode and podcast-search toggles as `md-switch`, plus a new language picker modal (`md-radio-group`) opened from an outlined button showing the active language.
 
 ### Fixed
 - **Self-Recommendation Gap**: seed tracks are now excluded from history-based candidates and the filler pool, so a track can never recommend itself once it ages past the recent-play exclusion window.
 - **Play-Age Penalty Discontinuity**: replaced the step-function penalty (×0.4 inside 30 days, ×0.9 outside) with a smoothstep ramp between `recentPlayPenalty` and `oldPlayPenalty`, removing the ranking cliff at the window edge.
 - **Client Version Drift**: `APP_VERSION` in the Jellyfin client was stale at `1.0.3`; now synced with the release version.
+- **Missing History Translation Key**: the history empty-state string referenced in code was absent from all locale files; added and synchronized across all 8 supported languages.
 
 ### Changed
 - **Translations**: added 8 History-related keys and synchronized them across all 8 supported languages (`de`, `en`, `es`, `fr`, `it`, `ja`, `pt`, `zh`).
+- **Mobile Modals**: modals now render full-screen on mobile with safe-area padding so content stays clear of the status bar / home indicator.
+- **Mini Player Progress Bar**: thin progress line at the bottom of the mini player, shown on mobile where the full timeline is hidden and synced with playback position.
+- **Mini Player Tap Handling**: tapping the mini player bar or its left area only opens the expanded player when the target isn't an interactive control; custom elements (`md-icon-button`, `md-button`, `md-segmented-button`) and the timeline are explicitly excluded.
+- **Account Menu Stacking**: header is lifted above the player and bottom nav while the account menu overlay is open on mobile.
 - Version bumped to `1.2.0`.
 - Service worker cache upgraded to `melo-v1.2.0`.
 

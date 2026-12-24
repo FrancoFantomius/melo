@@ -37,69 +37,59 @@
 
     <!-- Language Selector -->
     <div class="input-group">
-      <label for="setting-language" data-i18n>Language</label>
-      <select id="setting-language">
-        <option value="auto" data-i18n>Auto (Browser Default)</option>
-        <option value="en">English</option>
-        <option value="it">Italiano</option>
-        <option value="es">Español</option>
-        <option value="fr">Français</option>
-        <option value="de">Deutsch</option>
-        <option value="pt">Português</option>
-        <option value="zh">中文</option>
-        <option value="ja">日本語</option>
-      </select>
+      <label data-i18n>Language</label>
+      <md-button id="btn-setting-language" variant="outlined" style="width: 100%;">
+        <span id="setting-language-label">Auto (Browser Default)</span>
+      </md-button>
     </div>
 
     <div class="input-group">
-      <label for="setting-quality-wifi" data-i18n>WiFi Streaming Quality</label>
-      <select id="setting-quality-wifi">
-        <option value="Direct" data-i18n>Direct Play (Lossless/Original)</option>
-        <option value="320000" data-i18n>320 kbps (High Quality MP3)</option>
-        <option value="256000" data-i18n>256 kbps (Medium Quality)</option>
-        <option value="128000" data-i18n>128 kbps (Data Saver)</option>
-        <option value="64000" data-i18n>64 kbps (Low Bandwidth)</option>
-      </select>
-    </div>
-
-    <div class="input-group">
-      <label for="setting-quality-mobile" data-i18n>Mobile Data Streaming Quality</label>
-      <select id="setting-quality-mobile">
-        <option value="Direct" data-i18n>Direct Play (Lossless/Original)</option>
-        <option value="320000" data-i18n>320 kbps (High Quality MP3)</option>
-        <option value="256000" data-i18n>256 kbps (Medium Quality)</option>
-        <option value="128000" selected data-i18n>128 kbps (Data Saver)</option>
-        <option value="64000" data-i18n>64 kbps (Low Bandwidth)</option>
-      </select>
-    </div>
-
-    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 0;">
-      <input type="checkbox" id="setting-force-transcode"
-        style="width: 18px; height: 18px; accent-color: var(--accent);">
-      <label for="setting-force-transcode" style="font-size: 13px; font-weight: 600; cursor: pointer;" data-i18n>Force Audio Transcoding (MP3/AAC)</label>
-    </div>
-
-    <div
-      style="display: flex; align-items: center; gap: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 14px; margin-top: 4px;">
-      <input type="checkbox" id="setting-search-podcasts"
-        style="width: 18px; height: 18px; accent-color: var(--accent);" checked>
-      <label for="setting-search-podcasts"
-        style="font-size: 13px; font-weight: 600; cursor: pointer; flex-grow: 1; color: var(--text-primary);" data-i18n>Search Podcasts in Searchbar</label>
-    </div>
-
-    <div class="input-group">
-      <label for="setting-theme" data-i18n>Theme Mode</label>
-      <select id="setting-theme">
-        <option value="system" selected data-i18n>System Theme</option>
-        <option value="dark" data-i18n>Dark Theme</option>
-        <option value="light" data-i18n>Light Theme</option>
-      </select>
-    </div>
-
-    <div class="input-group" style="margin-top: 4px;">
-      <label style="font-size: 13px; font-weight: 700;" data-i18n>Home Page Section Order</label>
+      <label data-i18n>Home Page Section Order</label>
       <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;" data-i18n>Reorder sections on your Home page:</p>
       <div id="home-section-order-list" class="section-order-list"></div>
+    </div>
+
+    <div class="input-group">
+      <label data-i18n>Theme Mode</label>
+      <md-segmented-button-set id="setting-theme">
+        <md-segmented-button value="system" icon="brightness_auto" label="System Theme" data-i18n-label="System Theme" selected no-checkmark></md-segmented-button>
+        <md-segmented-button value="dark" icon="dark_mode" label="Dark Theme" data-i18n-label="Dark Theme" no-checkmark></md-segmented-button>
+        <md-segmented-button value="light" icon="light_mode" label="Light Theme" data-i18n-label="Light Theme" no-checkmark></md-segmented-button>
+      </md-segmented-button-set>
+    </div>
+
+    <div style="display: flex; align-items: center; padding: 4px 0;">
+      <md-switch id="setting-search-podcasts" selected>
+        <span data-i18n>Search Podcasts in Searchbar</span>
+      </md-switch>
+    </div>
+
+    <div class="input-group">
+      <label data-i18n>WiFi Streaming Quality</label>
+      <md-radio-group id="setting-quality-wifi" name="setting-quality-wifi">
+        <md-radio value="Direct" data-i18n>Direct Play (Lossless/Original)</md-radio>
+        <md-radio value="320000" data-i18n>320 kbps (High Quality MP3)</md-radio>
+        <md-radio value="256000" data-i18n>256 kbps (Medium Quality)</md-radio>
+        <md-radio value="128000" data-i18n>128 kbps (Data Saver)</md-radio>
+        <md-radio value="64000" data-i18n>64 kbps (Low Bandwidth)</md-radio>
+      </md-radio-group>
+    </div>
+
+    <div class="input-group">
+      <label data-i18n>Mobile Data Streaming Quality</label>
+      <md-radio-group id="setting-quality-mobile" name="setting-quality-mobile">
+        <md-radio value="Direct" data-i18n>Direct Play (Lossless/Original)</md-radio>
+        <md-radio value="320000" data-i18n>320 kbps (High Quality MP3)</md-radio>
+        <md-radio value="256000" data-i18n>256 kbps (Medium Quality)</md-radio>
+        <md-radio value="128000" data-i18n>128 kbps (Data Saver)</md-radio>
+        <md-radio value="64000" data-i18n>64 kbps (Low Bandwidth)</md-radio>
+      </md-radio-group>
+    </div>
+
+    <div style="display: flex; align-items: center; padding: 4px 0;">
+      <md-switch id="setting-force-transcode">
+        <span data-i18n>Force Audio Transcoding (MP3/AAC)</span>
+      </md-switch>
     </div>
 
     <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;">
@@ -113,6 +103,31 @@
         <span data-i18n>View Project on GitHub</span>
       </a>
     </div>
+  </div>
+</div>
+
+<!-- Language Picker Modal -->
+<div id="language-modal" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title">
+        <md-icon name="language" style="color: var(--accent);"></md-icon>
+        <span data-i18n>Language</span>
+      </h2>
+      <md-icon-button id="btn-language-close" variant="standard" icon="close" aria-label="Close modal"></md-icon-button>
+    </div>
+
+    <md-radio-group id="setting-language" name="setting-language">
+      <md-radio value="auto" data-i18n>Auto (Browser Default)</md-radio>
+      <md-radio value="en">English</md-radio>
+      <md-radio value="it">Italiano</md-radio>
+      <md-radio value="es">Español</md-radio>
+      <md-radio value="fr">Français</md-radio>
+      <md-radio value="de">Deutsch</md-radio>
+      <md-radio value="pt">Português</md-radio>
+      <md-radio value="zh">中文</md-radio>
+      <md-radio value="ja">日本語</md-radio>
+    </md-radio-group>
   </div>
 </div>
 

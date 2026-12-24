@@ -41,6 +41,11 @@
     <md-icon-button id="player-btn-volume" variant="standard" icon="volume_up" aria-label="Mute" tooltip-position="top"></md-icon-button>
     <input type="range" id="player-volume" min="0" max="1" step="0.01" value="0.8" style="width: 80px;" aria-label="Volume">
   </div>
+
+  <!-- Mini progress bar (visible on mobile where full timeline is hidden) -->
+  <div class="player-mini-progress" id="player-mini-progress" aria-hidden="true">
+    <div class="player-mini-progress-fill" id="player-mini-progress-fill"></div>
+  </div>
 </footer>
 
 <!-- Full Page Player Overlay (Desktop & Mobile) -->

@@ -140,3 +140,46 @@
   height: 32px;
 }
 
+/* Settings modal: M3 form controls */
+
+/* Group labels must read bigger/heavier than the selectable option text */
+#settings-modal .input-group label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Option text (radios/switches) slightly smaller than labels.
+   Set via the component's own token so it inherits into their shadow DOM. */
+#settings-modal md-radio-group,
+#language-modal md-radio-group,
+#settings-modal md-switch {
+  --md-sys-typescale-body-large-size: 13px;
+}
+
+/* Unselected switches must look clearly enabled-but-off, not disabled:
+   brighten track border/thumb using the app's theme tokens. */
+#settings-modal md-switch:not([selected]) {
+  --md-sys-color-surface-container-highest: var(--bg-hover);
+  --md-sys-color-outline: var(--text-secondary);
+}
+
+/* Switch rows: label text on the left, switch control on the right.
+   The component renders [control][slot]; row-reverse flips it and
+   space-between pushes the two ends apart across the full width. */
+#settings-modal md-switch {
+  width: 100%;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+/* Theme segmented buttons: full width with evenly sized segments */
+#setting-theme {
+  width: 100%;
+}
+
+#setting-theme md-segmented-button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
