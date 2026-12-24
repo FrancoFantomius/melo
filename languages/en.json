@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "Administrator privileges required to share playlists",
   "Administrator privileges required to upload cover images": "Administrator privileges required to upload cover images",
   "New Playlist": "New Playlist",
-  "Upload Cover Image": "Upload Cover Image"
+  "Upload Cover Image": "Upload Cover Image",
+  "History": "History",
+  "Clear history": "Clear history",
+  "Clear playback history?": "Clear playback history?",
+  "This will remove all songs from your playback history. This action cannot be undone.": "This will remove all songs from your playback history. This action cannot be undone.",
+  "Today": "Today",
+  "Yesterday": "Yesterday",
+  "No playback history yet.": "No playback history yet.",
+  "Songs and podcast episodes you play will appear here.": "Songs and podcast episodes you play will appear here."
 }

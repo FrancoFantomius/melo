@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "Se requieren privilegios de administrador para compartir listas de reproducción",
   "Administrator privileges required to upload cover images": "Se requieren privilegios de administrador para subir imágenes de portada",
   "New Playlist": "Nueva Lista de Reproducción",
-  "Upload Cover Image": "Subir Imagen de Portada"
+  "Upload Cover Image": "Subir Imagen de Portada",
+  "History": "Historial",
+  "Clear history": "Borrar historial",
+  "Clear playback history?": "¿Borrar el historial de reproducción?",
+  "This will remove all songs from your playback history. This action cannot be undone.": "Esto eliminará todas las canciones de tu historial de reproducción. Esta acción no se puede deshacer.",
+  "Today": "Hoy",
+  "Yesterday": "Ayer",
+  "No playback history yet.": "Aún no hay historial de reproducción.",
+  "Songs and podcast episodes you play will appear here.": "Las canciones y los episodios de pódcast que reproduzcas aparecerán aquí."
 }

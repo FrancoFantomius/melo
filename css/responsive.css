@@ -7,6 +7,24 @@
 
 /* Mobile View Rules */
 @media (max-width: 768px) {
+  /* Modals are full screen on mobile */
+  .modal-overlay {
+    padding: 0 !important;
+  }
+
+  .modal-card,
+  .modal-card[style] {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-sizing: border-box !important;
+    /* Keep content clear of the status bar / home indicator */
+    padding: calc(24px + var(--sat)) calc(20px + var(--sar)) calc(24px + var(--sab)) calc(20px + var(--sal)) !important;
+  }
   /* On mobile, all album/playlist action buttons except Play present only icons */
   .album-detail-actions md-button:not(#btn-play-album-all) > span,
   .playlist-manage-actions md-button > span {
@@ -161,6 +179,12 @@
     display: none !important;
   }
 
+  /* History rows keep the remove-from-history button on mobile:
+     cover, title, like, download, remove. */
+  .track-row.history-row {
+    grid-template-columns: 44px minmax(0, 1fr) 32px 32px 32px !important;
+  }
+
   /* Use Material Symbols check icon for track selection on mobile */
   .track-row.selected .track-info::before {
     content: 'check';
@@ -204,6 +228,11 @@
     background-color: var(--bg-secondary);
     border-top: 1px solid var(--border-color);
     z-index: 90;
+    position: relative;
+  }
+
+  .player-mini-progress {
+    display: block;
   }
 
   .player-left {
@@ -263,6 +292,12 @@
     width: 36px;
     height: 36px;
     line-height: 36px;
+  }
+
+  /* While the account menu overlay is open, lift the header above the
+     player and bottom nav so they don't paint on top of it. */
+  body.account-menu-open .main-header {
+    z-index: 2650 !important;
   }
 
   /* Mobile Bottom Navigation Bar */

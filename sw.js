@@ -1,4 +1,4 @@
-const CACHE_NAME = 'melo-v1.1.0';
+const CACHE_NAME = 'melo-v1.2.0';
 const IMAGE_CACHE_NAME = 'jellyfin-images-v1';
 
 const ASSETS_TO_CACHE = [
@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   './playlists.html',
   './podcasts.html',
   './downloads.html',
+  './history.html',
   './search.html',
   './terms.html',
   './privacy.html',

@@ -15,6 +15,9 @@ import '@francofantomius/material-components/badge';
 import '@francofantomius/material-components/chip';
 import '@francofantomius/material-components/text-field';
 import '@francofantomius/material-components/switch';
+import '@francofantomius/material-components/radio';
+import '@francofantomius/material-components/segmented-button';
+import '@francofantomius/material-components/segmented-button-set';
 import './ui/icons.js';
 
 import { initPWA } from './pwa.js';
@@ -26,6 +29,7 @@ import { initViews } from './ui/views.js';
 import { initPlayerUI } from './ui/player.js';
 import { requireAuth } from './auth-guard.js';
 import { initCacheDB, reportCapabilities, validateSession } from './jellyfin/client.js';
+import { initPlaybackHistory } from './player/history.js';
 import { initI18n } from './i18n.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -53,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initViews();
 
   // 6. Initialize Audio Player & Bind Player UI Controls
+  initPlaybackHistory();
   initPlayerUI();
 
   // 7. Report client capabilities & device icon to Jellyfin

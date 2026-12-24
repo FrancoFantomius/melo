@@ -1,4 +1,4 @@
-import { getAlbumsCached, getArtistsCached, getSongsCached, getPlaylistsCached, getArtworkUrl } from '../../jellyfin/client.js';
+import { getAlbumsCached, getArtistsCached, getSongsCached, getSongsWithTagsCached, getPlaylistsCached, getArtworkUrl } from '../../jellyfin/client.js';
 import { getSession } from '../../jellyfin/session.js';
 import { fetchAndParseFeed } from '../../podcasts/rss.js';
 import { getPodcastFeedUrls } from '../../podcasts/sync.js';
@@ -8,8 +8,32 @@ import { switchView } from '../views.js';
 import { renderAlbumCardHTML, bindAlbumCards, bindArtistCards, renderTrackRowHTML, bindTrackRows } from './common.js';
 import { registerTracksFavoriteStatus } from '../../player/likes.js';
 import { getTranslation } from '../../i18n.js';
-import { DISCOVER_DAILY_PLAYLIST, LIKED_SONGS_PLAYLIST, buildHomeRecommendations } from '../../recommendations.js';
+import { DISCOVER_DAILY_PLAYLIST, LIKED_SONGS_PLAYLIST, HOME_LIMITS, buildHomeRecommendations, buildHistoryRecommendations } from '../../recommendations.js';
+import { getPlaybackHistory } from '../../player/history.js';
 import { getPlaceholder } from '../placeholders.js';
+
+// Song pool used for the "Recommended Songs" section. Fetched with Genres and
+// Tags so history-based recommendations can match on both.
+const HOME_SONGS_POOL_OPTIONS = { limit: 250, sortBy: 'DatePlayed,PlayCount,SortName', sortOrder: 'Descending' };
+
+// Picks the tracks shown in the Home "Recommended Songs" section:
+// history-based similarity first, classic scoring as fallback when there is
+// no playback history yet.
+function selectHomeSongs(songsRes) {
+  const items = songsRes?.Items || [];
+  if (items.length === 0) return songsRes;
+
+  const recommended = buildHistoryRecommendations({
+    history: getPlaybackHistory(),
+    candidates: items,
+    limit: HOME_LIMITS.tracks
+  });
+
+  if (recommended.length > 0) {
+    return { ...songsRes, Items: recommended };
+  }
+  return buildHomeRecommendations({ songsRes }).songs;
+}
 
 export async function renderHomeView(container) {
   const session = getSession();
@@ -350,17 +374,24 @@ export async function renderHomeView(container) {
   // Fetch all sections asynchronously
   try {
     const renderRecommendedSections = ({ albumsRes, artistsRes, playlistsRes, songsRes }) => {
-      const recommendations = buildHomeRecommendations({ albumsRes, artistsRes, playlistsRes, songsRes });
+      const recommendations = buildHomeRecommendations({ albumsRes, artistsRes, playlistsRes });
       updateAlbumsUI(recommendations.albums);
       updatePlaylistsUI(recommendations.playlists);
-      updateSongsUI(recommendations.songs);
+      updateSongsUI(selectHomeSongs(songsRes));
       updateArtistsUI(recommendations.artists);
     };
+
+    // Tag-aware fetch first; fall back to the plain SDK query if it fails.
+    const songsFetch = getSongsWithTagsCached(HOME_SONGS_POOL_OPTIONS, res => updateSongsUI(selectHomeSongs(res)))
+      .catch((err) => {
+        console.warn('[Home] Tag-aware songs fetch failed, falling back:', err);
+        return getSongsCached(HOME_SONGS_POOL_OPTIONS);
+      });
 
     const [albumsRes, playlistsRes, songsRes, artistsRes] = await Promise.all([
       getAlbumsCached({ limit: 60, sortBy: 'DateCreated', sortOrder: 'Descending' }, res => updateAlbumsUI(buildHomeRecommendations({ albumsRes: res }).albums)),
       getPlaylistsCached(res => updatePlaylistsUI(buildHomeRecommendations({ playlistsRes: res }).playlists)),
-      getSongsCached({ limit: 120, sortBy: 'DatePlayed,PlayCount,SortName', sortOrder: 'Descending' }, res => updateSongsUI(buildHomeRecommendations({ songsRes: res }).songs)),
+      songsFetch,
       getArtistsCached({ limit: 100 }, res => updateArtistsUI(buildHomeRecommendations({ artistsRes: res }).artists))
     ]);
 

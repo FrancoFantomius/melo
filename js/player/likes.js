@@ -70,15 +70,19 @@ export async function toggleTrackLiked(track) {
     detail: { trackId: idStr, isLiked: nextLiked, track }
   }));
 
-  // Sync with Jellyfin server in background
-  try {
-    if (nextLiked) {
-      await markFavorite(idStr);
-    } else {
-      await unmarkFavorite(idStr);
+  // Sync with Jellyfin server in background. Podcast episodes are not Jellyfin
+  // items (their Id is an RSS GUID), so only the local state applies to them.
+  const isPodcastEpisode = Boolean(track && typeof track === 'object' && (track.isPodcastEpisode || track.enclosureUrl));
+  if (!isPodcastEpisode) {
+    try {
+      if (nextLiked) {
+        await markFavorite(idStr);
+      } else {
+        await unmarkFavorite(idStr);
+      }
+    } catch (err) {
+      console.warn('[Likes] Jellyfin sync error for track:', idStr, err);
     }
-  } catch (err) {
-    console.warn('[Likes] Jellyfin sync error for track:', idStr, err);
   }
 
   return nextLiked;

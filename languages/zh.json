@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "共享播放列表需要管理员权限",
   "Administrator privileges required to upload cover images": "上传封面图片需要管理员权限",
   "New Playlist": "新建播放列表",
-  "Upload Cover Image": "上传封面图片"
+  "Upload Cover Image": "上传封面图片",
+  "History": "历史记录",
+  "Clear history": "清除历史记录",
+  "Clear playback history?": "清除播放历史记录？",
+  "This will remove all songs from your playback history. This action cannot be undone.": "这将从播放历史记录中移除所有歌曲。此操作无法撤销。",
+  "Today": "今天",
+  "Yesterday": "昨天",
+  "No playback history yet.": "暂无播放历史记录。",
+  "Songs and podcast episodes you play will appear here.": "你播放的歌曲和播客集将显示在此处。"
 }

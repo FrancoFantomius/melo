@@ -2,7 +2,7 @@ import { initAudioPlayer, togglePlayPause, playNextTrack, playPrevTrack, seekTo,
 import { audio, state as audioState } from '../player/state.js';
 import { toggleShuffle, toggleRepeat } from '../player/queue.js';
 import { toggleQueueDrawer, closeQueueDrawer, renderQueueDrawerList, toggleLyricsModal, closeLyricsModalInternal, updateLyricsSync, saveSettingsFromModal, openSelectPlaylistModal, isQueueOpen } from './modals.js';
-import { getArtworkUrl, getLyrics } from '../jellyfin/client.js';
+import { getArtworkUrl, resolveTrackArtworkUrl, trackHasImageTags, getLyrics } from '../jellyfin/client.js';
 import { getSession, saveSession } from '../jellyfin/session.js';
 import { isTrackLiked, toggleTrackLiked } from '../player/likes.js';
 import { toggleTrackDownload, refreshDownloadButton } from './downloads.js';
@@ -27,6 +27,7 @@ export function initPlayerUI() {
   const empBtnClose = $('emp-btn-close');
   const mainPlayerBar = document.querySelector('.main-player');
   const playerLeft = document.querySelector('.player-left');
+  const miniProgressFill = $('player-mini-progress-fill');
 
   // Controls that exist in both the mini player and the expanded player
   const pairs = {
@@ -316,9 +317,15 @@ export function initPlayerUI() {
     setTimeout(() => each(pairs.title, (el) => refreshMarquee(el)), 50);
   };
 
-  // Open expanded player when mini-player bar is tapped on mobile
+  // Open expanded player when mini-player bar is tapped on mobile.
+  // Note: md-icon-button/md-button are custom elements, not native <button>,
+  // so they must be excluded explicitly or control taps would expand the player.
+  const isInteractiveTarget = (target) => !!(target?.closest && target.closest(
+    'button, input, md-icon-button, md-button, md-segmented-button, .timeline-container'
+  ));
+
   mainPlayerBar?.addEventListener('click', (e) => {
-    if (e.target.closest('button') || e.target.closest('input')) return;
+    if (isInteractiveTarget(e.target)) return;
     if (window.innerWidth <= 768) {
       openExpandedPlayer();
     }
@@ -326,7 +333,7 @@ export function initPlayerUI() {
 
   // Open expanded player on desktop when clicking track cover or info in player-left
   playerLeft?.addEventListener('click', (e) => {
-    if (e.target.closest('button') || e.target.closest('input')) return;
+    if (isInteractiveTarget(e.target)) return;
     openExpandedPlayer();
   });
 
@@ -423,6 +430,10 @@ export function initPlayerUI() {
         slider.value = realCurrentTime;
         updateSliderFill(slider);
       });
+
+      if (miniProgressFill) {
+        miniProgressFill.style.width = `${Math.min(100, (realCurrentTime / totalSec) * 100)}%`;
+      }
     }
 
     updateLyricsSync(realCurrentTime);
@@ -468,6 +479,21 @@ export function initPlayerUI() {
           el.setAttribute('data-placeholder-type', placeholderType);
         };
       });
+
+      // When the current track carries no usable image tags (e.g. played from
+      // playback history), fetch the full item and patch the cover in once it
+      // arrives, as long as this track is still the one playing.
+      if (!isPodcast && track.Id && !trackHasImageTags(track)) {
+        resolveTrackArtworkUrl(track, 'Primary', 300).then((url) => {
+          if (!url) return;
+          // currentPlayingTrack holds the most recent track from the state
+          // callback (the persistent audio state object has no track field).
+          const current = currentPlayingTrack;
+          if (current && String(current.Id || current.id) === String(track.Id || track.id)) {
+            each(pairs.cover, (el) => { el.src = url; });
+          }
+        });
+      }
 
       const titleStr = track.title || track.Name || 'Unknown Title';
       each(pairs.title, (el) => updateTrackTitle(el, titleStr));
@@ -518,6 +544,12 @@ export function initPlayerUI() {
           updateSliderFill(slider);
         }
       });
+
+      if (miniProgressFill) {
+        const pct = totalSec > 0 ? Math.min(100, ((isFinite(rawCurrent) ? rawCurrent : 0) / totalSec) * 100) : 0;
+        miniProgressFill.style.width = `${pct}%`;
+      }
+
       each(pairs.total, (el) => { el.textContent = formattedTotal; });
     } else {
       each(pairs.shuffle, (el) => setDisplay(el, 'flex'));
@@ -526,6 +558,7 @@ export function initPlayerUI() {
       each(pairs.skipForward, (el) => setDisplay(el, 'none'));
       each(pairs.speedBadge, (el) => setDisplay(el, 'none'));
       each(pairs.title, (el) => updateTrackTitle(el, 'No track selected'));
+      if (miniProgressFill) miniProgressFill.style.width = '0%';
     }
 
     updateLyricsSync(state.currentTime);

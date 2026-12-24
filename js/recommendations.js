@@ -137,3 +137,225 @@ export function buildHomeRecommendations({ albumsRes, artistsRes, playlistsRes, 
     songs: { ...songsRes, Items: getRecommendedTracks(songsRes?.Items, HOME_LIMITS.tracks) }
   };
 }
+
+// ---------------------------------------------------------------------------
+// History-based recommendations
+//
+// "Because you listened to song A" logic: recent tracks from the local
+// playback history act as seeds, and candidate songs are scored by how
+// similar they are to those seeds — same artist/album-artist and overlapping
+// genres/tags (Jellyfin exposes both on audio items). Songs played very
+// recently are excluded so recommendations stay fresh, and seed tracks
+// themselves are never recommended (a track's similarity to itself is
+// maximal, which would otherwise let a seed dominate its own list even
+// once it falls outside the recent-play exclusion window).
+// ---------------------------------------------------------------------------
+
+export const HISTORY_RECOMMENDATIONS = {
+  seedLimit: 8,                 // max unique recent tracks used as seeds
+  recencyHalfLifeDays: 10,      // seed weight decays with this half-life
+  repeatPlayBonusCap: 0.5,      // max extra weight for frequently repeated plays
+  excludeRecentlyPlayedDays: 7, // candidates played within this window are skipped
+  penaltyWindowDays: 30,        // age at which the play-age penalty reaches its mild level
+  oldPlayPenalty: 0.9,          // mild penalty for plays older than the ramp window
+  recentPlayPenalty: 0.4,       // strong penalty right after the exclusion window
+  artistWeight: 1.0,
+  tagWeight: 1.3,
+  maxPerArtist: 2
+};
+
+function getTagUniverse(item) {
+  const set = new Set();
+  for (const source of [item?.Genres, item?.Tags]) {
+    if (Array.isArray(source)) {
+      for (const raw of source) {
+        const tag = String(raw || '').trim().toLowerCase();
+        if (tag) set.add(tag);
+      }
+    } else if (typeof source === 'string') {
+      for (const raw of source.split(/[;,]/)) {
+        const tag = raw.trim().toLowerCase();
+        if (tag) set.add(tag);
+      }
+    }
+  }
+  return set;
+}
+
+function getArtistUniverse(item) {
+  const set = new Set();
+  const add = (value) => {
+    const name = String(value || '').trim().toLowerCase();
+    if (name) set.add(name);
+  };
+  if (Array.isArray(item?.Artists)) item.Artists.forEach(add);
+  add(item?.AlbumArtist);
+  if (Array.isArray(item?.ArtistItems)) item.ArtistItems.forEach(artistItem => add(artistItem?.Name));
+  return set;
+}
+
+function jaccardSimilarity(setA, setB) {
+  if (!setA.size || !setB.size) return 0;
+  let intersection = 0;
+  for (const value of setA) {
+    if (setB.has(value)) intersection += 1;
+  }
+  const union = setA.size + setB.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
+// Similarity between a seed track and a candidate track.
+// Returns { artistMatch, tagSimilarity, score } where score combines an
+// exact artist match with the Jaccard overlap of genres+tags.
+export function getTrackSimilarity(seed, candidate) {
+  const seedArtists = getArtistUniverse(seed);
+  let artistMatch = 0;
+  if (seedArtists.size > 0) {
+    const candidateArtists = getArtistUniverse(candidate);
+    for (const artist of seedArtists) {
+      if (candidateArtists.has(artist)) {
+        artistMatch = 1;
+        break;
+      }
+    }
+  }
+
+  const tagSimilarity = jaccardSimilarity(getTagUniverse(seed), getTagUniverse(candidate));
+  const { artistWeight, tagWeight } = HISTORY_RECOMMENDATIONS;
+
+  return {
+    artistMatch,
+    tagSimilarity,
+    score: artistMatch * artistWeight + tagSimilarity * tagWeight
+  };
+}
+
+function getSeedWeight(entry, now) {
+  const { recencyHalfLifeDays, repeatPlayBonusCap } = HISTORY_RECOMMENDATIONS;
+  const playedAt = Number(entry.playedAt) || now;
+  const ageDays = Math.max(0, (now - playedAt) / 86400000);
+  const recency = Math.pow(0.5, ageDays / recencyHalfLifeDays);
+  const playCount = Math.max(1, Number(entry.playCount) || 1);
+  const repeatBonus = 1 + Math.min(repeatPlayBonusCap, (playCount - 1) * 0.1);
+  return recency * repeatBonus;
+}
+
+// Play-age penalty for candidates that were played before but are old enough
+// to be considered again. Instead of jumping between two fixed values at the
+// window edge (which made a track played 31 days ago outrank one played 29
+// days ago), the penalty ramps smoothly from `recentPlayPenalty` just past
+// the exclusion window to `oldPlayPenalty` at `penaltyWindowDays`, using a
+// smoothstep curve so both ends are C¹-continuous. Beyond the ramp window it
+// stays flat at `oldPlayPenalty`.
+export function getPlayAgePenalty(lastPlayedAt, now = Date.now()) {
+  const { excludeRecentlyPlayedDays, penaltyWindowDays, recentPlayPenalty, oldPlayPenalty } = HISTORY_RECOMMENDATIONS;
+  const ageDays = Math.max(0, (now - Number(lastPlayedAt || now)) / 86400000);
+
+  if (ageDays <= excludeRecentlyPlayedDays) return recentPlayPenalty;
+  if (ageDays >= penaltyWindowDays) return oldPlayPenalty;
+
+  const t = (ageDays - excludeRecentlyPlayedDays) / (penaltyWindowDays - excludeRecentlyPlayedDays);
+  const smooth = t * t * (3 - 2 * t); // smoothstep: 3t² - 2t³
+  return recentPlayPenalty + (oldPlayPenalty - recentPlayPenalty) * smooth;
+}
+
+// Builds the "Recommended Songs" list from the local playback history.
+// `history` comes from player/history.js, `candidates` is the fetched song
+// pool (with Genres/Tags). Returns up to `limit` tracks; if no seeds are
+// available the result is empty so callers can fall back to the classic
+// scoring. Otherwise the list is always topped up with the legacy scorer so
+// the section never ends up sparse.
+export function buildHistoryRecommendations({ history = [], candidates = [], limit = HOME_LIMITS.tracks, now = Date.now() } = {}) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return [];
+
+  const { seedLimit, excludeRecentlyPlayedDays, maxPerArtist } = HISTORY_RECOMMENDATIONS;
+
+  // Seeds: unique tracks from the history, most recent first.
+  const seeds = [];
+  const seenSeedIds = new Set();
+  for (const entry of history) {
+    if (!entry?.id || seenSeedIds.has(entry.id)) continue;
+    seenSeedIds.add(entry.id);
+    seeds.push({ entry, weight: getSeedWeight(entry, now) });
+    if (seeds.length >= seedLimit) break;
+  }
+  if (seeds.length === 0) return [];
+
+  // Map candidates by id so seeds can borrow fresh metadata from the pool.
+  const candidateById = new Map();
+  for (const candidate of candidates) {
+    const id = candidate?.Id || candidate?.id;
+    if (id) candidateById.set(String(id), candidate);
+  }
+
+  // Last-played timestamp per track id (history is most-recent-first).
+  const lastPlayedById = new Map();
+  for (const entry of history) {
+    if (entry?.id && !lastPlayedById.has(entry.id)) {
+      lastPlayedById.set(entry.id, Number(entry.playedAt) || 0);
+    }
+  }
+
+  const excludeBefore = now - excludeRecentlyPlayedDays * 86400000;
+
+  // Tracks played inside the exclusion window never appear in history-based
+  // recommendations, neither through similarity nor through the filler.
+  const recentlyPlayedIds = new Set();
+  for (const [id, lastPlayedAt] of lastPlayedById) {
+    if (lastPlayedAt >= excludeBefore) recentlyPlayedIds.add(id);
+  }
+
+  const scored = [];
+  for (const candidate of candidates) {
+    const candidateId = String(candidate?.Id || candidate?.id || '');
+    if (!candidateId) continue;
+
+    // Skip seed tracks: they are the query side of the similarity match, so
+    // recommending one would mean suggesting a song the user just heard.
+    if (seenSeedIds.has(candidateId)) continue;
+
+    const lastPlayedAt = lastPlayedById.get(candidateId);
+    if (recentlyPlayedIds.has(candidateId)) continue;
+
+    let score = 0;
+    for (const { entry, weight } of seeds) {
+      // Prefer fresh pool metadata for the seed itself when available.
+      const seedMeta = candidateById.get(entry.id) || entry;
+      const similarity = getTrackSimilarity(seedMeta, candidate);
+      if (similarity.score > 0) score += weight * similarity.score;
+    }
+    if (score <= 0) continue;
+
+    if (lastPlayedAt !== undefined) {
+      score *= getPlayAgePenalty(lastPlayedAt, now);
+    }
+
+    scored.push({ candidate, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score
+    || String(a.candidate.Name || '').localeCompare(String(b.candidate.Name || '')));
+
+  // Diversity: at most `maxPerArtist` tracks from the same artist.
+  const selected = [];
+  const groupCounts = new Map();
+  for (const { candidate } of scored) {
+    const group = candidate.AlbumArtist || candidate.Artists?.[0] || candidate.AlbumId || candidate.Id;
+    const count = groupCounts.get(group) || 0;
+    if (count >= maxPerArtist) continue;
+    selected.push(candidate);
+    groupCounts.set(group, count + 1);
+    if (selected.length >= limit) return selected;
+  }
+
+  // Top up with the classic home scoring so the section stays full,
+  // skipping tracks already selected or played too recently.
+  const selectedIds = new Set(selected.map(track => String(track.Id || track.id)));
+  const fillerPool = candidates.filter(candidate => {
+    const id = String(candidate?.Id || candidate?.id || '');
+    return !selectedIds.has(id) && !recentlyPlayedIds.has(id) && !seenSeedIds.has(id);
+  });
+  const filler = getRecommendedTracks(fillerPool, limit - selected.length);
+
+  return [...selected, ...filler];
+}

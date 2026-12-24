@@ -236,5 +236,13 @@
   "Administrator privileges required to share playlists": "Privilegi di amministratore richiesti per condividere playlist",
   "Administrator privileges required to upload cover images": "Privilegi di amministratore richiesti per caricare immagini di copertina",
   "New Playlist": "Nuova Playlist",
-  "Upload Cover Image": "Carica Immagine di Copertina"
+  "Upload Cover Image": "Carica Immagine di Copertina",
+  "History": "Cronologia",
+  "Clear history": "Cancella cronologia",
+  "Clear playback history?": "Cancellare la cronologia di riproduzione?",
+  "This will remove all songs from your playback history. This action cannot be undone.": "Questo rimuoverà tutti i brani dalla tua cronologia di riproduzione. L'azione non può essere annullata.",
+  "Today": "Oggi",
+  "Yesterday": "Ieri",
+  "No playback history yet.": "Nessuna cronologia di riproduzione ancora.",
+  "Songs and podcast episodes you play will appear here.": "I brani e gli episodi dei podcast che riproduci appariranno qui."
 }

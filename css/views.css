@@ -380,10 +380,25 @@
   grid-template-columns: 36px 48px 2fr 1.5fr auto 44px;
 }
 
+/* History page */
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* History rows reuse the standard track-row layout plus one extra trailing
+   column for the remove-from-history button. */
+.track-row.history-row {
+  grid-template-columns: 36px 48px 2fr 1.5fr 36px 36px 36px 36px 60px 36px 36px;
+}
+
 .btn-track-like,
 .btn-track-download,
 .btn-track-add-queue,
-.btn-track-add-playlist {
+.btn-track-add-playlist,
+.btn-history-remove {
   --md-icon-button-size: 32px;
   --md-icon-button-icon-size: 18px;
   --md-sys-color-on-surface-variant: var(--text-muted);
@@ -411,6 +426,12 @@
   color: var(--accent);
   --md-sys-color-on-surface-variant: var(--accent);
   background: rgba(249, 115, 22, 0.1);
+}
+
+.btn-history-remove:hover {
+  color: var(--md-sys-color-error, #dc2626);
+  --md-sys-color-on-surface-variant: var(--md-sys-color-error, #dc2626);
+  background: rgba(220, 38, 38, 0.1);
 }
 
 .btn-track-like.liked {

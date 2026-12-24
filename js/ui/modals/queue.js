@@ -1,4 +1,4 @@
-import { getArtworkUrl } from '../../jellyfin/client.js';
+import { getArtworkUrl, resolveTrackArtworkUrl, trackHasImageTags } from '../../jellyfin/client.js';
 import { getQueueState, setCurrentIndex, removeFromQueue, clearQueue } from '../../player/queue.js';
 import { playTrack } from '../../player/audio.js';
 import { openSelectPlaylistModal } from './playlists.js';
@@ -290,4 +290,20 @@ export function renderQueueDrawerList(force = false) {
 
   if (desktopContainer) desktopContainer.innerHTML = html;
   if (mobileContainer) mobileContainer.innerHTML = html;
+
+  // Tracks without image tags (e.g. played from playback history) render a
+  // placeholder above; resolve their real artwork and patch the thumbs in.
+  [desktopContainer, mobileContainer].forEach((container) => {
+    if (!container) return;
+    container.querySelectorAll('.queue-track-item[data-queue-index]').forEach((item) => {
+      const track = queue[Number(item.getAttribute('data-queue-index'))];
+      if (!track || track.image || track.isPodcastEpisode || track.enclosureUrl) return;
+      if (trackHasImageTags(track)) return;
+      const img = item.querySelector('.queue-track-thumb');
+      if (!img) return;
+      resolveTrackArtworkUrl(track, 'Primary', 100).then((url) => {
+        if (url && img.isConnected) img.src = url;
+      });
+    });
+  });
 }
