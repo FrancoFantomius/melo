@@ -50,14 +50,9 @@
       pivot="right"
       style="display: none;"
     >
-      <div slot="overview" class="account-menu-custom-overview">
-        <a href="./history.html" id="btn-account-history" class="account-menu-list-item">
-          <md-ripple></md-ripple>
-          <md-focus-ring></md-focus-ring>
-          <md-icon name="history"></md-icon>
-          <span data-i18n>History</span>
-        </a>
-      </div>
+      <!-- Kept empty on purpose: suppresses the default overview fallback.
+           The History action is injected into .profile-card by js/ui/header.js. -->
+      <div slot="overview"></div>
       <div slot="footer" class="account-menu-custom-footer">
         <button type="button" id="btn-account-signout" class="account-signout-btn">
           <md-icon name="logout"></md-icon>

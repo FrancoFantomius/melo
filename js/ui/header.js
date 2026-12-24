@@ -14,6 +14,7 @@ import { toggleTheme, updateThemeUI } from './theme.js';
 import { getRecentSearches, removeRecentSearch, clearRecentSearches, addRecentSearch } from './views/search.js';
 import { getPlaceholder } from './placeholders.js';
 import { escapeHtml } from './modals/shared.js';
+import { getTranslation } from '../i18n.js';
 
 export function initHeader() {
   const btnSyncLogin = document.getElementById('btn-sync-login');
@@ -362,7 +363,10 @@ export function initHeader() {
   });
 
   // 5. Account menu actions
-  accountMenu?.addEventListener('open', () => accountMenu.shadowRoot?.querySelector('.manage-btn md-icon')?.setAttribute('name', 'settings'));
+  accountMenu?.addEventListener('open', () => {
+    accountMenu.shadowRoot?.querySelector('.manage-btn md-icon')?.setAttribute('name', 'settings');
+    injectAccountHistoryAction(); // safety net in case the shadow DOM was re-rendered
+  });
 
   accountMenu?.addEventListener('manage-click', (e) => {
     e.preventDefault();
@@ -391,6 +395,72 @@ export function initHeader() {
     if (accountMenu && typeof accountMenu.close === 'function') accountMenu.close();
     updateHeaderUI();
     window.location.reload();
+  });
+
+  // The Settings (manage) button lives inside md-account-menu's shadow DOM in
+  // .profile-card, which exposes no slot beneath it. Inject a History action
+  // right after the manage button so both sit in the same container.
+  function injectAccountHistoryAction() {
+    const root = accountMenu?.shadowRoot;
+    if (!root) return;
+    const manageBtn = root.querySelector('.profile-card .manage-btn');
+    if (!manageBtn || root.getElementById('btn-account-history')) return;
+
+    const historyLink = document.createElement('a');
+    historyLink.id = 'btn-account-history';
+    historyLink.href = './history.html';
+    // Styles must be inline: page CSS does not cross the shadow boundary.
+    // Mirrors the .manage-btn (Settings) look for a first-class profile action.
+    historyLink.setAttribute('style', [
+      'position: relative',
+      'display: inline-flex',
+      'align-items: center',
+      'justify-content: center',
+      'gap: 8px',
+      'margin-top: 8px',
+      'padding: 8px 18px',
+      'border-radius: var(--md-sys-shape-corner-full, 9999px)',
+      'border: 1px solid var(--md-sys-color-outline, #79747E)',
+      'background: transparent',
+      'color: var(--md-sys-color-primary, #6750A4)',
+      'font-family: inherit',
+      'font-size: 13px',
+      'font-weight: 500',
+      'cursor: pointer',
+      'text-decoration: none',
+      'transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
+      'overflow: hidden',
+      '-webkit-tap-highlight-color: transparent'
+    ].join(';'));
+
+    const ripple = document.createElement('md-ripple');
+    const focusRing = document.createElement('md-focus-ring');
+    const icon = document.createElement('md-icon');
+    icon.setAttribute('name', 'history');
+    const label = document.createElement('span');
+    label.textContent = getTranslation('History');
+
+    historyLink.append(ripple, focusRing, icon, label);
+    manageBtn.after(historyLink); // underneath Settings, inside the same .profile-card
+  }
+
+  // Wait for the component to be defined and its shadow DOM rendered.
+  customElements.whenDefined('md-account-menu').then(() => {
+    let attempts = 0;
+    const waitForRender = () => {
+      if (accountMenu?.shadowRoot?.querySelector('.profile-card .manage-btn')) {
+        injectAccountHistoryAction();
+      } else if (attempts++ < 120) {
+        requestAnimationFrame(waitForRender);
+      }
+    };
+    waitForRender();
+  });
+
+  // Keep the injected label translated when the language changes.
+  window.addEventListener('melo_language_changed', () => {
+    const label = accountMenu?.shadowRoot?.querySelector('#btn-account-history span');
+    if (label) label.textContent = getTranslation('History');
   });
 
   // 6. Theme trigger
