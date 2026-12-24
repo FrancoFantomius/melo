@@ -161,6 +161,12 @@
     display: none !important;
   }
 
+  /* History rows keep the remove-from-history button on mobile:
+     cover, title, like, download, remove. */
+  .track-row.history-row {
+    grid-template-columns: 44px minmax(0, 1fr) 32px 32px 32px !important;
+  }
+
   /* Use Material Symbols check icon for track selection on mobile */
   .track-row.selected .track-info::before {
     content: 'check';

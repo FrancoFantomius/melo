@@ -441,6 +441,19 @@ export function initHeader() {
     label.textContent = getTranslation('History');
 
     historyLink.append(ripple, focusRing, icon, label);
+
+    // SPA navigation like the other views: no full page reload. The href is
+    // kept so middle-click / open-in-new-tab still works.
+    historyLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (typeof accountMenu.close === 'function') accountMenu.close();
+      const cleanHref = './history.html';
+      if (window.location.search !== '' || !window.location.pathname.endsWith(cleanHref)) {
+        window.history.pushState({ view: 'history' }, '', cleanHref);
+      }
+      switchView('history');
+    });
+
     manageBtn.after(historyLink); // underneath Settings, inside the same .profile-card
   }
 

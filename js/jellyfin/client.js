@@ -475,6 +475,43 @@ export function getArtworkUrl(itemOrId, imageType = 'Primary', maxWidth = 400, f
   return url || fallbackUrl;
 }
 
+// Tracks played from local sources (e.g. playback history) don't carry Jellyfin
+// image tags, so getArtworkUrl() can only return a placeholder for them. These
+// helpers resolve the full item once per id (deduped via an in-flight set and
+// cached afterwards) so every surface can patch real artwork in asynchronously.
+const resolvedArtworkUrls = new Map();
+const artworkResolveInFlight = new Set();
+
+export function trackHasImageTags(track) {
+  return Boolean(
+    track && (
+      track.ImageTags ||
+      track.PrimaryImageTag ||
+      (track.AlbumPrimaryImageTag && track.AlbumId)
+    )
+  );
+}
+
+export async function resolveTrackArtworkUrl(track, imageType = 'Primary', maxWidth = 300, fallbackType = 'song') {
+  const idStr = String((track && (track.Id || track.id)) || '');
+  if (!idStr) return null;
+  if (resolvedArtworkUrls.has(idStr)) return resolvedArtworkUrls.get(idStr);
+  if (artworkResolveInFlight.has(idStr)) return null;
+  artworkResolveInFlight.add(idStr);
+  try {
+    const item = await getItemCached(idStr);
+    if (!item) return null;
+    const url = getArtworkUrl(item, imageType, maxWidth, fallbackType);
+    resolvedArtworkUrls.set(idStr, url);
+    return url;
+  } catch (err) {
+    console.warn('[Jellyfin] Failed to resolve artwork for item:', idStr, err);
+    return null;
+  } finally {
+    artworkResolveInFlight.delete(idStr);
+  }
+}
+
 export function getAudioStreamUrl(itemId, options = {}) {
   return client.media.getAudioStreamUrl(itemId, options);
 }

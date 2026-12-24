@@ -119,8 +119,10 @@ function executeAudioPlay(track, startPositionSec = 0) {
   if (playPromise !== undefined) {
     playPromise.then(() => {
       state.isPlaying = true;
-      if (track && (track.Id || track.id) && !track.isPodcastEpisode && !track.enclosureUrl) {
-        reportPlaybackStart(track.Id || track.id, Math.floor(startPositionSec * 10000000));
+      if (track && (track.Id || track.id)) {
+        if (!track.isPodcastEpisode && !track.enclosureUrl) {
+          reportPlaybackStart(track.Id || track.id, Math.floor(startPositionSec * 10000000));
+        }
         recordPlay(track);
       }
       savePlayerState();

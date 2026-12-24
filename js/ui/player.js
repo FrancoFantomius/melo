@@ -2,7 +2,7 @@ import { initAudioPlayer, togglePlayPause, playNextTrack, playPrevTrack, seekTo,
 import { audio, state as audioState } from '../player/state.js';
 import { toggleShuffle, toggleRepeat } from '../player/queue.js';
 import { toggleQueueDrawer, closeQueueDrawer, renderQueueDrawerList, toggleLyricsModal, closeLyricsModalInternal, updateLyricsSync, saveSettingsFromModal, openSelectPlaylistModal, isQueueOpen } from './modals.js';
-import { getArtworkUrl, getLyrics } from '../jellyfin/client.js';
+import { getArtworkUrl, resolveTrackArtworkUrl, trackHasImageTags, getLyrics } from '../jellyfin/client.js';
 import { getSession, saveSession } from '../jellyfin/session.js';
 import { isTrackLiked, toggleTrackLiked } from '../player/likes.js';
 import { toggleTrackDownload, refreshDownloadButton } from './downloads.js';
@@ -468,6 +468,19 @@ export function initPlayerUI() {
           el.setAttribute('data-placeholder-type', placeholderType);
         };
       });
+
+      // When the current track carries no usable image tags (e.g. played from
+      // playback history), fetch the full item and patch the cover in once it
+      // arrives, as long as this track is still the one playing.
+      if (!isPodcast && track.Id && !trackHasImageTags(track)) {
+        resolveTrackArtworkUrl(track, 'Primary', 300).then((url) => {
+          if (!url) return;
+          const current = audioState.track;
+          if (current && String(current.Id || current.id) === String(track.Id || track.id)) {
+            each(pairs.cover, (el) => { el.src = url; });
+          }
+        });
+      }
 
       const titleStr = track.title || track.Name || 'Unknown Title';
       each(pairs.title, (el) => updateTrackTitle(el, titleStr));

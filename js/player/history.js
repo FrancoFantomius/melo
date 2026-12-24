@@ -49,6 +49,7 @@ function extractTrackMetadata(track) {
     AlbumArtist: track.AlbumArtist || '',
     Album: track.Album || '',
     AlbumId: track.AlbumId || '',
+    RunTimeTicks: Number(track.RunTimeTicks) || 0,
     Genres: normalizeTagList(track.Genres),
     Tags: normalizeTagList(track.Tags)
   };
@@ -83,16 +84,34 @@ export function initPlaybackHistory() {
   return loadHistory();
 }
 
-// Records a play start for a track. Podcast episodes are ignored (they have
-// their own progress storage). Fire-and-forget: never throws, never blocks.
+// True once the persisted history has been loaded into memory.
+export function isPlaybackHistoryLoaded() {
+  return loaded;
+}
+
+// Flush a pending debounced save when the page unloads (e.g. navigating to
+// another HTML page right after a play) so the entry isn't lost.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      historyAdapter.set(HISTORY_KEY, historyEntries).catch(() => {});
+    }
+  });
+}
+
+// Records a play start for a track or podcast episode. Fire-and-forget:
+// never throws, never blocks.
 export function recordPlay(track) {
   try {
     if (!track || typeof track !== 'object') return;
     const id = track.Id || track.id;
-    if (!id || track.isPodcastEpisode || track.enclosureUrl) return;
+    if (!id) return;
 
     const idStr = String(id);
     const now = Date.now();
+    const isPodcast = Boolean(track.isPodcastEpisode || track.enclosureUrl);
     const existingIndex = historyEntries.findIndex(entry => entry.id === idStr);
 
     if (existingIndex >= 0) {
@@ -107,19 +126,23 @@ export function recordPlay(track) {
       if (meta.AlbumArtist) existing.AlbumArtist = meta.AlbumArtist;
       if (meta.Album) existing.Album = meta.Album;
       if (meta.AlbumId) existing.AlbumId = meta.AlbumId;
+      if (meta.RunTimeTicks > 0) existing.RunTimeTicks = meta.RunTimeTicks;
       if (meta.Genres.length > 0) existing.Genres = meta.Genres;
       if (meta.Tags.length > 0) existing.Tags = meta.Tags;
+      if (isPodcast) applyPodcastMetadata(existing, track);
 
       // Move to front (most recently played first).
       historyEntries.splice(existingIndex, 1);
       historyEntries.unshift(existing);
     } else {
-      historyEntries.unshift({
+      const entry = {
         id: idStr,
         ...extractTrackMetadata(track),
         playedAt: now,
         playCount: 1
-      });
+      };
+      if (isPodcast) applyPodcastMetadata(entry, track);
+      historyEntries.unshift(entry);
     }
 
     if (historyEntries.length > MAX_HISTORY_ENTRIES) {
@@ -127,8 +150,36 @@ export function recordPlay(track) {
     }
 
     scheduleSave();
+    notifyHistoryChanged();
   } catch (err) {
     console.warn('[PlaybackHistory] Failed to record play:', err);
+  }
+}
+
+// Podcast episodes are not Jellyfin items, so they carry the fields the audio
+// engine needs to resolve and play them straight from the enclosure URL.
+function applyPodcastMetadata(entry, track) {
+  entry.isPodcastEpisode = true;
+  entry.enclosureUrl = String(track.enclosureUrl || entry.enclosureUrl || '');
+  entry.showTitle = String(track.showTitle || entry.showTitle || '');
+  entry.image = String(track.image || entry.image || '');
+  entry.duration = Number(track.duration) || entry.duration || 0;
+}
+
+// Removes a single song/episode from the history and persists the change.
+export async function removePlaybackHistoryEntry(id) {
+  const key = String(id || '');
+  if (!key) return;
+  historyEntries = historyEntries.filter(entry => entry.id !== key);
+  scheduleSave();
+  notifyHistoryChanged();
+}
+
+function notifyHistoryChanged() {
+  try {
+    window.dispatchEvent(new CustomEvent('melo_history_changed'));
+  } catch (err) {
+    // ignore
   }
 }
 
@@ -155,6 +206,7 @@ export async function clearPlaybackHistory() {
   }
   try {
     await historyAdapter.delete(HISTORY_KEY);
+    notifyHistoryChanged();
   } catch (err) {
     console.warn('[PlaybackHistory] Failed to clear history:', err);
   }

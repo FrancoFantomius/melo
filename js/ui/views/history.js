@@ -1,10 +1,8 @@
-import '@francofantomius/material-components/dialog';
-
-import { getPlaybackHistory, clearPlaybackHistory } from '../../player/history.js';
+import { getTranslation } from '../../i18n.js';
+import { renderTrackRowHTML, bindTrackRows } from './common.js';
+import { registerTracksFavoriteStatus } from '../../player/likes.js';
+import { getPlaybackHistory, removePlaybackHistoryEntry, initPlaybackHistory, isPlaybackHistoryLoaded } from '../../player/history.js';
 import { getItemCached, getArtworkUrl } from '../../jellyfin/client.js';
-import { bindTrackRows } from './common.js';
-import { getTranslation, getActiveLanguageCode } from '../../i18n.js';
-import { getPlaceholder } from '../placeholders.js';
 
 // How many rows get their cover art enriched from the Jellyfin item cache.
 // History can hold up to 500 entries; enriching all of them on every visit
@@ -12,105 +10,23 @@ import { getPlaceholder } from '../placeholders.js';
 const ENRICH_LIMIT = 100;
 const ENRICH_CONCURRENCY = 4;
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+// Same formatting as the shared track-row renderer (ticks -> h:mm:ss / m:ss).
+function formatDurationFromTicks(ticks) {
+  const durationSec = Math.floor((Number(ticks) || 0) / 10000000);
+  const hours = Math.floor(durationSec / 3600);
+  const mins = Math.floor((durationSec % 3600) / 60);
+  const secs = durationSec % 60;
+  return hours > 0
+    ? `${hours}:${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`
+    : `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
-function formatPlayedTime(timestamp) {
-  try {
-    return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch (err) {
-    return '';
-  }
-}
-
-function dayKey(timestamp) {
-  const d = new Date(timestamp);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
-// Human-readable label for a day group: "Today", "Yesterday" or a
-// locale-aware date (with year when it differs from the current one).
-function formatDayLabel(timestamp) {
-  const d = new Date(timestamp);
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diffDays = Math.round((startOfToday - startOfDay) / 86400000);
-
-  if (diffDays === 0) return getTranslation('Today');
-  if (diffDays === 1) return getTranslation('Yesterday');
-
-  const lang = getActiveLanguageCode() || 'en';
-  const options = d.getFullYear() !== now.getFullYear()
-    ? { day: 'numeric', month: 'long', year: 'numeric' }
-    : { day: 'numeric', month: 'long' };
-  try {
-    return new Intl.DateTimeFormat(lang, options).format(d);
-  } catch (err) {
-    return d.toLocaleDateString();
-  }
-}
-
-function entryToTrack(entry) {
-  return {
-    Id: entry.id,
-    Name: entry.Name,
-    Artists: Array.isArray(entry.Artists) ? entry.Artists : [],
-    Album: entry.Album || '',
-    AlbumId: entry.AlbumId || ''
-  };
-}
-
-function renderHistoryRowHTML(entry, index) {
-  const artists = (entry.Artists || []).join(', ') || entry.AlbumArtist || '';
-  const playCount = Number(entry.playCount) || 0;
-  const playCountHTML = playCount > 1
-    ? `<div class="history-playcount-cell"><span class="history-playcount" title="${escapeHtml(getTranslation('Played'))}: ${playCount}">&times;${playCount}</span></div>`
-    : '<div class="history-playcount-cell"></div>';
-
-  return `
-    <div class="track-row history-row" data-track-id="${entry.id}" data-index="${index}">
-      <span class="track-num"></span>
-      <div class="track-info">
-        <img src="${getPlaceholder('song')}" onerror="this.onerror=null; this.src=window.getPlaceholder ? window.getPlaceholder('song') : '${getPlaceholder('song')}';" data-placeholder-type="song" class="track-cover" alt="Cover">
-      </div>
-      <div class="track-main" style="overflow: hidden;">
-        <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(entry.Name || 'Unknown')}</div>
-        <div style="font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(artists)}</div>
-      </div>
-      <div class="track-album" style="color: var(--text-secondary); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(entry.Album || '')}</div>
-      ${playCountHTML}
-      <div class="track-duration history-time">${formatPlayedTime(entry.playedAt)}</div>
-    </div>
-  `;
-}
-
-function renderHistoryListHTML(entries) {
-  const tracks = entries.map(entryToTrack);
-  let currentKey = null;
-  const parts = [];
-
-  entries.forEach((entry, index) => {
-    const key = dayKey(entry.playedAt || Date.now());
-    if (key !== currentKey) {
-      currentKey = key;
-      parts.push(`<div class="history-day-header">${escapeHtml(formatDayLabel(entry.playedAt))}</div>`);
-    }
-    parts.push(renderHistoryRowHTML(entry, index));
-  });
-
-  return { html: parts.join(''), tracks };
-}
-
-// Resolves cover artwork for the most recent rows from the Jellyfin item
-// cache (stale-while-revalidate), updating rows in place as items arrive.
+// History entries only store basic metadata, so covers can't be resolved from
+// them directly (getArtworkUrl needs image tags) and older entries predate the
+// persisted RunTimeTicks. Resolve the full items from the Jellyfin cache
+// (stale-while-revalidate) and patch the rows in place as they arrive.
 async function enrichHistoryRows(container, entries) {
-  const rows = Array.from(container.querySelectorAll('.history-row')).slice(0, ENRICH_LIMIT);
+  const rows = Array.from(container.querySelectorAll('.track-row.history-row')).slice(0, ENRICH_LIMIT);
   let next = 0;
 
   async function worker() {
@@ -119,15 +35,23 @@ async function enrichHistoryRows(container, entries) {
       const row = rows[idx];
       const entry = entries[idx];
       if (!entry || !row.isConnected) continue;
+      // Podcast episodes are not Jellyfin items; their cover comes from the feed.
+      if (entry.isPodcastEpisode || entry.enclosureUrl) continue;
       try {
         const item = await getItemCached(entry.id);
         if (!item || !row.isConnected) continue;
+
         const img = row.querySelector('.track-cover');
-        if (img) {
-          img.src = getArtworkUrl(item, 'Primary', 100, 'song');
+        if (img) img.src = getArtworkUrl(item, 'Primary', 100, 'song');
+
+        // Fill the duration for entries recorded before RunTimeTicks was stored.
+        const ticks = Number(item.RunTimeTicks) || 0;
+        const durEl = row.querySelector('.track-duration');
+        if (durEl && ticks > 0 && !(Number(entry.RunTimeTicks) > 0)) {
+          durEl.textContent = formatDurationFromTicks(ticks);
         }
       } catch (err) {
-        // Keep the placeholder cover when an item can't be resolved.
+        // Keep the placeholder cover / stored duration when an item can't be resolved.
       }
     }
   }
@@ -135,62 +59,125 @@ async function enrichHistoryRows(container, entries) {
   await Promise.all(Array.from({ length: ENRICH_CONCURRENCY }, () => worker()));
 }
 
-function bindClearHistory(container) {
-  const clearBtn = container.querySelector('#btn-clear-history');
-  const dialog = container.querySelector('#history-clear-dialog');
-  if (!clearBtn || !dialog) return;
+// Maps a history entry back to something the shared track-row renderer and
+// the audio engine understand. Podcast episodes are not Jellyfin items, so
+// they carry the fields needed to play them straight from the enclosure URL.
+function entryToTrack(entry) {
+  const isPodcast = Boolean(entry.isPodcastEpisode || entry.enclosureUrl);
+  const durationSec = isPodcast ? (Number(entry.duration) || 0) : 0;
 
-  dialog.headline = getTranslation('Clear playback history?');
+  return {
+    Id: entry.id,
+    Name: entry.Name || entry.name || '',
+    Artists: Array.isArray(entry.Artists) ? entry.Artists : [],
+    Album: isPodcast ? (entry.showTitle || '') : (entry.Album || ''),
+    RunTimeTicks: isPodcast ? durationSec * 10000000 : (Number(entry.RunTimeTicks) || 0),
+    ...(isPodcast ? {
+      isPodcastEpisode: true,
+      enclosureUrl: entry.enclosureUrl || '',
+      image: entry.image || '',
+      showTitle: entry.showTitle || '',
+      duration: durationSec
+    } : {})
+  };
+}
 
-  clearBtn.addEventListener('click', () => {
-    dialog.open = true;
+function renderEmptyStateHTML() {
+  return `
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 16px; text-align: center; color: var(--text-secondary);">
+      <md-icon name="history" size="48" style="opacity: 0.4;" aria-hidden="true"></md-icon>
+      <div data-i18n>No playback history yet.</div>
+      <div style="font-size: 13px; color: var(--text-muted);" data-i18n>Songs and podcast episodes you play will appear here.</div>
+    </div>
+  `;
+}
+
+// Adds the extra per-row control that only history needs: a button that
+// removes this song/episode from the playback history.
+function attachHistoryRemoveButton(row, entry) {
+  const removeBtn = document.createElement('md-icon-button');
+  removeBtn.className = 'btn-history-remove';
+  removeBtn.setAttribute('variant', 'standard');
+  removeBtn.setAttribute('icon', 'delete');
+  removeBtn.setAttribute('aria-label', getTranslation('Remove from history'));
+  removeBtn.setAttribute('data-i18n-aria-label', 'Remove from history');
+  removeBtn.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    await removePlaybackHistoryEntry(entry.id);
+    updateHistoryUI();
   });
 
-  dialog.querySelector('.history-dialog-cancel')?.addEventListener('click', () => {
-    dialog.open = false;
+  const removeCell = document.createElement('div');
+  removeCell.className = 'track-action-remove';
+  removeCell.setAttribute('style', 'display: flex; justify-content: center; align-items: center;');
+  removeCell.appendChild(removeBtn);
+  row.appendChild(removeCell);
+}
+
+function updateHistoryUI() {
+  const container = document.getElementById('history-list');
+  if (!container) return;
+
+  const entries = getPlaybackHistory();
+  if (!entries.length) {
+    container.innerHTML = renderEmptyStateHTML();
+    return;
+  }
+
+  const tracks = entries.map(entryToTrack);
+  container.innerHTML = tracks.map((track, index) => renderTrackRowHTML(track, index)).join('');
+
+  registerTracksFavoriteStatus(tracks);
+  bindTrackRows(container, tracks);
+
+  container.querySelectorAll('.track-row').forEach((row, index) => {
+    const entry = entries[index];
+    if (!entry) return;
+
+    // Distinct grid template (see .track-row.history-row in views.css).
+    row.classList.add('history-row');
+
+    // Podcast covers come from RSS feeds, not Jellyfin: point the row image
+    // straight at the feed artwork (the img onerror still falls back).
+    if (entry.isPodcastEpisode || entry.enclosureUrl) {
+      const cover = row.querySelector('.track-cover');
+      const imageUrl = String(entry.image || '').trim();
+      if (cover && imageUrl) cover.src = imageUrl;
+    }
+
+    attachHistoryRemoveButton(row, entry);
   });
 
-  dialog.querySelector('.history-dialog-confirm')?.addEventListener('click', async () => {
-    await clearPlaybackHistory();
-    dialog.open = false;
-    renderHistoryView(container);
-  });
+  enrichHistoryRows(container, entries);
+}
+
+// The history store can change while this view is open (e.g. a track played
+// from the list itself). Bind the refresh listener once; updateHistoryUI is a
+// no-op whenever the list is not in the DOM.
+let historyChangedListenerBound = false;
+function ensureHistoryChangedListener() {
+  if (historyChangedListenerBound) return;
+  historyChangedListenerBound = true;
+  window.addEventListener('melo_history_changed', () => updateHistoryUI());
 }
 
 export function renderHistoryView(container) {
-  const entries = getPlaybackHistory();
-  const { html: listHTML, tracks } = entries.length > 0 ? renderHistoryListHTML(entries) : { html: '', tracks: [] };
-
   container.innerHTML = `
     <div class="view-section">
       <div class="history-header">
         <h2 class="section-title" data-i18n>History</h2>
-        ${entries.length > 0 ? `<md-icon-button id="btn-clear-history" variant="standard" icon="delete_sweep" aria-label="${escapeHtml(getTranslation('Clear history'))}" tooltip-position="bottom"></md-icon-button>` : ''}
       </div>
-      <div id="history-list" class="tracks-list">
-        ${entries.length > 0 ? listHTML : `
-          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 16px; text-align: center; color: var(--text-secondary);">
-            <md-icon name="history" size="48" style="opacity: 0.4;"></md-icon>
-            <div data-i18n>No playback history yet.</div>
-            <div style="font-size: 13px; color: var(--text-muted);" data-i18n>Songs you play will appear here with the dates you listened to them.</div>
-          </div>
-        `}
-      </div>
+      <div id="history-list" class="tracks-list"></div>
     </div>
-
-    <md-dialog id="history-clear-dialog" icon="delete_sweep">
-      <span data-i18n>This will remove all songs from your playback history. This action cannot be undone.</span>
-      <div slot="actions">
-        <md-button variant="text" class="history-dialog-cancel"><span data-i18n>Cancel</span></md-button>
-        <md-button variant="filled" class="history-dialog-confirm"><span data-i18n>Clear history</span></md-button>
-      </div>
-    </md-dialog>
   `;
 
-  if (entries.length === 0) return;
+  updateHistoryUI();
+  ensureHistoryChangedListener();
 
-  const listEl = container.querySelector('#history-list');
-  bindTrackRows(listEl, tracks);
-  bindClearHistory(container);
-  enrichHistoryRows(container, entries);
+  // The history store loads asynchronously after the view renders; refresh
+  // once it resolves so a direct page load does not stay stuck on the empty state.
+  if (!isPlaybackHistoryLoaded()) {
+    initPlaybackHistory().then(() => updateHistoryUI());
+  }
 }
